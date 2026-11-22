@@ -3,7 +3,7 @@
 
 import { gl } from './gl.js';
 import { params } from './settings.js';
-import { aspect } from './render-targets.js';
+import { targets } from './render-targets.js';
 
 const STRIDE = 32;
 
@@ -42,7 +42,7 @@ export function rebuildParticles() {
   P.count = Math.max(1, Math.round(params.count));
   const d = new Float32Array(P.count * 8);
   for (let i = 0; i < P.count; i++) {
-    const x = (Math.random() * 2 - 1) * aspect, y = Math.random() * 2 - 1, o = i * 8;
+    const x = (Math.random() * 2 - 1) * targets.aspect, y = Math.random() * 2 - 1, o = i * 8;
     d[o] = x; d[o + 1] = y; d[o + 4] = x; d[o + 5] = y;
     d[o + 6] = 1;
     d[o + 7] = Math.random();

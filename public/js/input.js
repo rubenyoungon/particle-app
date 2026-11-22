@@ -2,7 +2,7 @@
 
 import { canvas } from './gl.js';
 import { params } from './settings.js';
-import { aspect } from './render-targets.js';
+import { targets } from './render-targets.js';
 import { hideHint } from './hint.js';
 
 // Kaleidoscope rotation angle, advanced by the frame loop.
@@ -24,7 +24,7 @@ const pointers = new Map();
 
 function toWorld(e) {
   const r = canvas.getBoundingClientRect();
-  return [((e.clientX - r.left) / r.width * 2 - 1) * aspect,
+  return [((e.clientX - r.left) / r.width * 2 - 1) * targets.aspect,
           -((e.clientY - r.top) / r.height * 2 - 1)];
 }
 
@@ -36,7 +36,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   const p = pointers.get(e.pointerId);
-  if (p && p.down) [p.x, p.y] = toWorld(e);
+  if (p?.down) [p.x, p.y] = toWorld(e);
 });
 const release = e => { const p = pointers.get(e.pointerId); if (p) p.down = false; };
 canvas.addEventListener('pointerup', release);

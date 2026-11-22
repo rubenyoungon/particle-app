@@ -3,7 +3,7 @@
 import { gl, program } from './gl.js';
 import * as S from './shaders.js';
 import { particles } from './particles.js';
-import { trail, head, soft, SOFT_LEVELS, floatTrail, fbW, fbH, aspect } from './render-targets.js';
+import { targets, soft, SOFT_LEVELS } from './render-targets.js';
 
 const updateProg  = program(S.UPDATE_VS, S.UPDATE_FS, S.UPDATE_VARYINGS);
 const renderProg  = program(S.RENDER_VS, S.RENDER_FS);
@@ -21,7 +21,7 @@ export function simulate(dt, s) {
   gl.useProgram(updateProg.p);
   gl.uniform1f(u.u_dt, dt);
   gl.uniform1f(u.u_time, s.time);
-  gl.uniform1f(u.u_aspect, aspect);
+  gl.uniform1f(u.u_aspect, targets.aspect);
   gl.uniform1f(u.u_speed, s.speed);
   gl.uniform1f(u.u_scale, s.scale);
   gl.uniform1f(u.u_inertia, s.inertia);
@@ -45,8 +45,8 @@ export function simulate(dt, s) {
 
 // 2. Darken the trail buffer a little, so old tail pieces fade out.
 export function fadeTrails(fade) {
-  gl.bindFramebuffer(gl.FRAMEBUFFER, trail.fbo);
-  gl.viewport(0, 0, fbW, fbH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.trail.fbo);
+  gl.viewport(0, 0, targets.fbW, targets.fbH);
   gl.enable(gl.BLEND);
   gl.useProgram(solidProg.p);
   gl.bindVertexArray(emptyVAO);
@@ -54,7 +54,7 @@ export function fadeTrails(fade) {
   gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);            // dst *= fade
   gl.uniform4f(solidProg.u.u_color, 0, 0, 0, fade);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (!floatTrail) {                                // 8-bit fallback: subtract to reach true black
+  if (!targets.floatTrail) {                        // 8-bit fallback: subtract to reach true black
     gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.uniform4f(solidProg.u.u_color, 1 / 255, 1 / 255, 1 / 255, 0);
@@ -66,17 +66,17 @@ export function fadeTrails(fade) {
 // 3. Add this frame's tail pieces to the trail buffer, and draw fresh head glows.
 // look: { widthPx, headSizePx, hue, hueSpread, saturation, intensity, colorMode, tailGlow, headGlow }
 export function drawParticles(look) {
-  const P = particles, px = 2 / fbH;
+  const P = particles, px = 2 / targets.fbH;
   const setColor = u => {
-    gl.uniform1f(u.u_aspect, aspect);
+    gl.uniform1f(u.u_aspect, targets.aspect);
     gl.uniform1f(u.u_hue, look.hue);
     gl.uniform1f(u.u_hueSpread, look.hueSpread);
     gl.uniform1f(u.u_sat, look.saturation);
     gl.uniform1f(u.u_intensity, look.intensity);
     gl.uniform1i(u.u_colorMode, look.colorMode);
   };
-  gl.bindFramebuffer(gl.FRAMEBUFFER, trail.fbo);
-  gl.viewport(0, 0, fbW, fbH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.trail.fbo);
+  gl.viewport(0, 0, targets.fbW, targets.fbH);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);
   gl.bindVertexArray(P.renderVAOs[P.src]);
@@ -88,7 +88,7 @@ export function drawParticles(look) {
   gl.uniform1f(renderProg.u.u_tailGlow, look.tailGlow);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, P.count);
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, head.fbo);     // heads: fresh every frame
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.head.fbo); // heads: fresh every frame
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.blendEquation(gl.FUNC_ADD);                    // heads: additive glow
@@ -109,20 +109,20 @@ export function present(segments, rot, opaqueHeads, softness = 0) {
   const s = Math.max(0, Math.min(SOFT_LEVELS, softness));
   const levels = s > 0.001 ? Math.ceil(s) : 0;
   gl.bindFramebuffer(gl.FRAMEBUFFER, levels ? soft[0].fbo : null);
-  gl.viewport(0, 0, fbW, fbH);
+  gl.viewport(0, 0, targets.fbW, targets.fbH);
   gl.useProgram(displayProg.p);
   gl.bindVertexArray(emptyVAO);
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, trail.tex);
+  gl.bindTexture(gl.TEXTURE_2D, targets.trail.tex);
   gl.uniform1i(displayProg.u.u_tex, 0);
   gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, head.tex);
+  gl.bindTexture(gl.TEXTURE_2D, targets.head.tex);
   gl.uniform1i(displayProg.u.u_head, 1);
   gl.activeTexture(gl.TEXTURE2);
-  gl.bindTexture(gl.TEXTURE_2D, head.cover);
+  gl.bindTexture(gl.TEXTURE_2D, targets.head.cover);
   gl.uniform1i(displayProg.u.u_cover, 2);
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(displayProg.u.u_aspect, aspect);
+  gl.uniform1f(displayProg.u.u_aspect, targets.aspect);
   gl.uniform1f(displayProg.u.u_segments, segments);
   gl.uniform1f(displayProg.u.u_rot, rot);
   gl.uniform1f(displayProg.u.u_opaqueHeads, opaqueHeads ? 1 : 0);
@@ -144,7 +144,7 @@ export function present(segments, rot, opaqueHeads, softness = 0) {
   // Stretch the two nearest levels back up to the screen, smoothly, and mix them.
   const lo = soft[levels - 1], hi = soft[levels];
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, fbW, fbH);
+  gl.viewport(0, 0, targets.fbW, targets.fbH);
   gl.useProgram(upProg.p);
   gl.bindTexture(gl.TEXTURE_2D, lo.tex);
   gl.activeTexture(gl.TEXTURE1);

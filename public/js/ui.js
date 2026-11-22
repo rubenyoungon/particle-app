@@ -23,8 +23,11 @@ function refreshControls() {
 const actions = {
   stopSpin() { params.mirrorSpin = 0; refreshControls(); save(); },
   fullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(error => console.error('Unable to exit fullscreen:', error));
+    } else {
+      void document.documentElement.requestFullscreen?.().catch(error => console.error('Unable to enter fullscreen:', error));
+    }
   },
   randomize() {
     if (params.mode === 'Fountain') {
@@ -119,6 +122,12 @@ addEventListener('pointerup', () => { pressingPanel = false; });
 addEventListener('pointercancel', () => { pressingPanel = false; });
 canvas.addEventListener('pointerdown', () => setPanelOpen(false));   // tap the canvas to dismiss on touch screens
 
+function nextMirrorCount() {
+  if (params.mirrors >= 12) return 1;
+  if (params.mirrors < 3) return 3;
+  return params.mirrors + (params.mirrors < 8 ? 1 : 4);
+}
+
 // ---------------------------------------------------------------- keyboard
 addEventListener('keydown', e => {
   if (corner.contains(e.target) && e.key === 'Escape') {
@@ -134,8 +143,7 @@ addEventListener('keydown', e => {
     case 'r': actions.randomize(); break;
     case 'v': actions.toggleMode(); break;
     case '0': actions.stopSpin(); break;
-    case 'm': params.mirrors = params.mirrors >= 12 ? 1 : params.mirrors < 3 ? 3 : params.mirrors + (params.mirrors < 8 ? 1 : 4);
-              refreshControls(); save(); break;
+    case 'm': params.mirrors = nextMirrorCount(); refreshControls(); save(); break;
     case ' ': ui.paused = !ui.paused; e.preventDefault(); break;
   }
 });

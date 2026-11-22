@@ -21,7 +21,7 @@
 // and draw into the shared trail/head buffers.
 
 import { gl, program } from './gl.js';
-import { trail, head, fbW, fbH, aspect } from './render-targets.js';
+import { targets } from './render-targets.js';
 import { params } from './settings.js';
 
 const STRIDE = 32;
@@ -421,9 +421,9 @@ export function simulateFountain(dt, s) {
 //         headIntensity, saturation, headGlow }; cam: { dt, yaw, tilt, zoom, height, lower }
 export function drawFountain(look, cam) {
   if (!F.count) return;
-  const px = 2 / fbH;
+  const px = 2 / targets.fbH;
   const setCommon = (u, intensity) => {
-    gl.uniform1f(u.u_aspect, aspect);
+    gl.uniform1f(u.u_aspect, targets.aspect);
     gl.uniform1f(u.u_yaw, cam.yaw);
     gl.uniform1f(u.u_tilt, cam.tilt);
     gl.uniform1f(u.u_zoom, cam.zoom);
@@ -433,8 +433,8 @@ export function drawFountain(look, cam) {
     gl.uniform1f(u.u_sat, look.saturation);
     gl.uniform1f(u.u_lower, cam.lower);
   };
-  gl.bindFramebuffer(gl.FRAMEBUFFER, trail.fbo);
-  gl.viewport(0, 0, fbW, fbH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.trail.fbo);
+  gl.viewport(0, 0, targets.fbW, targets.fbH);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);
   gl.bindVertexArray(F.renderVAOs[F.src]);
@@ -448,7 +448,7 @@ export function drawFountain(look, cam) {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, F.count);
   }
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, head.fbo);     // heads: fresh every frame
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.head.fbo); // heads: fresh every frame
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);   // colour + red/blue coverage
   gl.clearColor(0, 0, 0, 0);                        // alpha 0: nothing covers the trails
   gl.clearDepth(1);

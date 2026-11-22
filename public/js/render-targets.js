@@ -8,10 +8,16 @@
 import { gl, canvas } from './gl.js';
 import { params } from './settings.js';
 
-export let trail = null, head = null, floatTrail = false;
+export const targets = {
+  trail: null,
+  head: null,
+  floatTrail: false,
+  fbW: 0,
+  fbH: 0,
+  aspect: 1,
+};
 export const SOFT_LEVELS = 4;   // Softness 1..4: shrink to 1/2 .. 1/16 of the screen
 export const soft = [];         // { tex, fbo, w, h } per level, 0 = full size
-export let fbW = 0, fbH = 0, aspect = 1;
 
 export function pixelRatio() {
   return Math.min(window.devicePixelRatio || 1, 2) * params.resolution;
@@ -65,7 +71,7 @@ function makeTarget(old, w, h, withCover) {
 
 export function clearTrail() {
   gl.clearColor(0, 0, 0, 0);   // head alpha 0: no Fountain head covers this pixel
-  for (const t of [trail, head]) {
+  for (const t of [targets.trail, targets.head]) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
     if (t.cover) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -79,18 +85,18 @@ export function resize() {
   const dpr = pixelRatio();
   const w = Math.max(1, Math.round(innerWidth * dpr));
   const h = Math.max(1, Math.round(innerHeight * dpr));
-  if (w !== fbW || h !== fbH) {
-    fbW = canvas.width = w;
-    fbH = canvas.height = h;
-    trail = makeTarget(trail, w, h);
-    head = makeTarget(head, w, h, true);
+  if (w !== targets.fbW || h !== targets.fbH) {
+    targets.fbW = canvas.width = w;
+    targets.fbH = canvas.height = h;
+    targets.trail = makeTarget(targets.trail, w, h);
+    targets.head = makeTarget(targets.head, w, h, true);
     for (let i = 0; i <= SOFT_LEVELS; i++) {
       const sw = Math.max(1, Math.round(w / 2 ** i)), sh = Math.max(1, Math.round(h / 2 ** i));
       soft[i] = { ...makeTarget(soft[i], sw, sh), w: sw, h: sh };
     }
-    floatTrail = trail.float;
+    targets.floatTrail = targets.trail.float;
     clearTrail();
   }
-  aspect = fbW / fbH;
+  targets.aspect = targets.fbW / targets.fbH;
 }
 addEventListener('resize', resize);
